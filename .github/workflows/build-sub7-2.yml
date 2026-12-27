@@ -1,0 +1,163 @@
+name: build-sub7-2
+'on':
+  push:
+    branches:
+    - main
+  workflow_dispatch: null
+permissions:
+  contents: write
+concurrency:
+  group: builder-sub7-2
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+    - name: checkout builder
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: prepare patched lara source at verified commit
+      run: |
+        set -euo pipefail
+        git clone --no-checkout https://github.com/ylt410/lara.git lara-src
+        cd lara-src
+        git checkout 9965ac067c34eceb02688581b4003db5aa7396ae
+        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_2.py "https://aka.doubaocdn.com/s/oNVv5zesrv"
+        S_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_2.py | awk '{print $1}')
+        echo "script sha256: $S_GOT"
+        [ "$S_GOT" = "17249281e1e0684cee838ddb7a3e340dcf94f71111373beb1524c0a51c464215" ]
+        python3 /tmp/patch_ane_sub7_2.py .
+        python3 - <<'PY'
+        import hashlib
+        exp = {
+          'lara/kexploit/terminus/target_profile.m': '723ab469a97e5fe9e0fcd562f97a57d13d36da9a5587e2b5d035e87775d57e92',
+          'lara/kexploit/terminus/krw.m': '05f36d95c6ec9f05690757a050699a61086dfe6740e52815feddb214909c16e5',
+          'lara/kexploit/terminus/lara_terminus.m': '78691cc73fe5a29d4bcfc0938618ec8858d79a88dade187eb91160aaccd81579',
+        }
+        for p, h in exp.items():
+            got = hashlib.sha256(open(p,'rb').read()).hexdigest()
+            print(p, got)
+            assert got == h, (p, got, h)
+        PY
+    - name: setup xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+    - name: show xcode version
+      run: xcodebuild -version
+    - name: install ldid
+      run: brew install ldid
+    - name: build IPA, verify, publish ane-subtype7-2 and push BUILD_RESULT
+      run: |
+        set -uo pipefail
+        export LC_ALL=C
+        export MD_APPLE_SDK_ROOT=/Applications/Xcode_26.6.app
+        LROOT="$GITHUB_WORKSPACE/lara-src"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+        set +e
+        (
+          set -euo pipefail
+          cd "$LROOT"
+          git clone https://github.com/opa334/XPF.git "$RUNNER_TEMP/XPF"
+          cd "$RUNNER_TEMP/XPF"
+          git checkout 9e12b8faa7444f6fe7f699aec6b6c96d151455d3
+          git submodule update --init --recursive
+          make output/ios/libxpf.dylib
+          install_name_tool -id @executable_path/Frameworks/libxpf.dylib output/ios/libxpf.dylib
+          cp output/ios/libxpf.dylib "$LROOT/lara/lib/libxpf.dylib"
+          file "$LROOT/lara/lib/libxpf.dylib"
+
+          cd "$LROOT"
+          chmod +x scripts/build_ipa.sh
+          ./scripts/build_ipa.sh
+
+          unzip -l build/lara.ipa | tee /tmp/ipa_list.txt | grep -E '\.hwx$'
+          unzip -l build/lara.ipa | grep -E 'Payload/[^/]+\.app/kernelcache$'
+          unzip -tq build/lara.ipa
+
+          rm -rf /tmp/ipax
+          mkdir -p /tmp/ipax
+          unzip -q build/lara.ipa -d /tmp/ipax
+          APPBIN=$(find /tmp/ipax/Payload -maxdepth 2 -type f -name lara | head -n 1)
+          echo "app binary: $APPBIN"
+          [ -n "$APPBIN" ]
+          strings "$APPBIN" | grep -F "H16_STAGED_VERIFY ALL PASS"
+          strings "$APPBIN" | grep -F "H16_STAGE1 freeze"
+
+          mkdir -p /tmp/final
+          cp build/lara.ipa /tmp/final/lara.ipa
+          cd /tmp/final
+          shasum -a 256 lara.ipa > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          {
+            echo "Target: iPhone 15 Pro (iPhone16,1 / A17 Pro / H16 ANE) iOS 27.0.1 build 24A446"
+            echo "Source base: ylt410/lara 9965ac067c34eceb02688581b4003db5aa7396ae + deterministic sub7-2 patch (patch_ane_sub7_2.py sha256 17249281...)"
+            echo "Built via run $GITHUB_RUN_ID in ylt410/lara-ane-sub7-builder (fork Actions temporarily paused by GitHub usage policy)."
+            echo ""
+            echo "Changes vs ane-subtype7-1:"
+            echo "- Whitelist H16 zero64 completed loads (26 inputs / 1 output) and write64Max completed-load or post-store-reject shapes."
+            echo "- Move scratchBase from 0xb4e5000 (overlapped live kernel locks/globals) to clean verified __DATA window 0xb4cc000 (12KB)."
+            echo "- Deterministic staged KRW proof before enabling KRW (control frozen via unsigned UMAX write64Max q0=UINT64_MAX, q1>=0x100; relay stability proven over 160ms):"
+            echo "  Stage1 write64Max exact non-zero write, Stage2 zero64 exact zero + zero/max 0x100 composition, cache unfreeze/rearm, Stage3 bootstrapRead64(control+0x20)==0x68."
+            echo "  Any failed stage stops cleanly with Run Exploit X (no blind continue, no sandbox escape)."
+            echo "- H16 fast flavor-3 bulk session: freeze flavor-3 cache (16-byte MTE-granule window), bootstrapWrite64 pointer retarget, verified on kernel_base 0xfeedfacf; restored on end."
+            echo "- Default t1sz_boot=25 and pac_mask on iOS 27 when XPF leaves them zero; resolve our_task in bulk session."
+            echo ""
+            echo "Install: OVERWRITE existing lara (do NOT delete the app) to preserve KASLR slide cache."
+            echo "Usage: tap Run Exploit once and wait (may take 1-3 minutes; do not force-close or switch away). Only if Run Exploit shows a checkmark, tap Escape Sandbox and wait, then open the bottom folder tab."
+            echo "If anything shows X or hangs: send lara.log, krw-probe.txt, krw-load-journal.txt and a screenshot."
+          } > /tmp/final/notes.md
+          echo "SHA256(lara.ipa): $(awk '{print $1}' SHA256SUMS.txt)" >> /tmp/final/notes.md
+
+          gh release delete ane-subtype7-2 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create ane-subtype7-2 /tmp/final/lara.ipa /tmp/final/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "lara ANE subtype7-2 (iPhone15Pro iOS 27.0.1)" \
+            --notes-file /tmp/final/notes.md --prerelease --latest=false
+          gh release view ane-subtype7-2 --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets,url
+        ) > build_all.log 2>&1
+        RC=$?
+        set -e
+        cd "$GITHUB_WORKSPACE"
+        git checkout main || true
+        git pull --rebase origin main || true
+
+        if [ "$RC" -eq 0 ]; then
+          SHA_LINE=$(shasum -a 256 "$LROOT/build/lara.ipa" | awk '{print $1}')
+          IPA_BYTES=$(wc -c < "$LROOT/build/lara.ipa" | tr -d ' ')
+          tail -n 80 build_all.log > BUILD_TAIL.txt
+          rm -f BUILD_FAIL_LOG.txt
+          {
+            echo "status=released"
+            echo "tag=ane-subtype7-2"
+            echo "ipa_sha256=$SHA_LINE"
+            echo "ipa_bytes=$IPA_BYTES"
+            echo "release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-2"
+            echo "download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-2/lara.ipa"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "updated_at=$(date -u +%FT%TZ)"
+          } > BUILD_RESULT.txt
+          git add BUILD_RESULT.txt BUILD_TAIL.txt
+          git commit -m "ci: subtype7-2 released ($SHA_LINE) [skip ci]" || true
+          git push origin HEAD:main
+        else
+          tail -n 300 build_all.log > BUILD_FAIL_LOG.txt
+          {
+            echo "status=failed"
+            echo "exit_code=$RC"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "run_url=https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "updated_at=$(date -u +%FT%TZ)"
+          } > BUILD_RESULT.txt
+          git add BUILD_RESULT.txt BUILD_FAIL_LOG.txt
+          git commit -m "ci: subtype7-2 build failed rc=$RC [skip ci]" || true
+          git push origin HEAD:main
+        fi
+        exit "$RC"
