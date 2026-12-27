@@ -1,4 +1,4 @@
-name: build-sub7-2
+name: build-sub7-3
 'on':
   push:
     branches:
@@ -7,7 +7,7 @@ name: build-sub7-2
 permissions:
   contents: write
 concurrency:
-  group: builder-sub7-2
+  group: builder-sub7-3
   cancel-in-progress: false
 jobs:
   build:
@@ -31,18 +31,29 @@ jobs:
         echo "script sha256: $S_GOT"
         [ "$S_GOT" = "17249281e1e0684cee838ddb7a3e340dcf94f71111373beb1524c0a51c464215" ]
         python3 /tmp/patch_ane_sub7_2.py .
+        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_3.py "https://aka.doubaocdn.com/s/BNL2I7U8Az"
+        S3_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_3.py | awk '{print $1}')
+        echo "patch3 script sha256: $S3_GOT"
+        [ "$S3_GOT" = "8db50aa7d5461bcf74a0e82ebac8f982ba358766b0988190e3afc9a8f9409370" ]
+        python3 /tmp/patch_ane_sub7_3.py .
         python3 - <<'PY'
         import hashlib
         exp = {
-          'lara/kexploit/terminus/target_profile.m': '723ab469a97e5fe9e0fcd562f97a57d13d36da9a5587e2b5d035e87775d57e92',
-          'lara/kexploit/terminus/krw.m': '05f36d95c6ec9f05690757a050699a61086dfe6740e52815feddb214909c16e5',
+          'lara/kexploit/terminus/target_profile.m': 'ceb79427515cd8c4bdedbffe3e0936183e964848e0c2c95ff2c9bf7b1dc2c81f',
+          'lara/kexploit/terminus/krw.m': '9b599de6dbb84fc994c532407649d15be7b81e828e13bff6091518ca5ceaa268',
           'lara/kexploit/terminus/lara_terminus.m': '78691cc73fe5a29d4bcfc0938618ec8858d79a88dade187eb91160aaccd81579',
+          'lara/kexploit/terminus/krw_api.m': '3f3b93cf10f2fd9325fd55eae2f2b67aa42d802705a020156cf17f63aca91fbf',
+          'lara/kexploit/terminus/krw_internal.h': '8b456ee5a20980e2418ecb3375e6f9daac7fb94b596fdc565bd9d5588670deb4',
         }
         for p, h in exp.items():
             got = hashlib.sha256(open(p,'rb').read()).hexdigest()
             print(p, got)
             assert got == h, (p, got, h)
         PY
+        mkdir -p "$GITHUB_WORKSPACE/patched/terminus"
+        for f in target_profile.m krw.m lara_terminus.m krw_api.m krw_internal.h; do
+          cp "lara/kexploit/terminus/$f" "$GITHUB_WORKSPACE/patched/terminus/$f"
+        done
     - name: setup xcode
       uses: maxim-lobanov/setup-xcode@v1
       with:
@@ -51,7 +62,7 @@ jobs:
       run: xcodebuild -version
     - name: install ldid
       run: brew install ldid
-    - name: build IPA, verify, publish ane-subtype7-2 and push BUILD_RESULT
+    - name: build IPA, verify, publish ane-subtype7-3 and push BUILD_RESULT
       run: |
         set -uo pipefail
         export LC_ALL=C
@@ -89,6 +100,8 @@ jobs:
           [ -n "$APPBIN" ]
           strings "$APPBIN" | grep -F "H16_STAGED_VERIFY ALL PASS"
           strings "$APPBIN" | grep -F "H16_STAGE1 freeze"
+          strings "$APPBIN" | grep -F "H16_ZERO_NONCOMPLETED_DETAIL"
+          strings "$APPBIN" | grep -F "H16_FAST_WRITE FAILED"
 
           mkdir -p /tmp/final
           cp build/lara.ipa /tmp/final/lara.ipa
@@ -98,36 +111,43 @@ jobs:
 
           {
             echo "Target: iPhone 15 Pro (iPhone16,1 / A17 Pro / H16 ANE) iOS 27.0.1 build 24A446"
-            echo "Source base: ylt410/lara 9965ac067c34eceb02688581b4003db5aa7396ae + deterministic sub7-2 patch (patch_ane_sub7_2.py sha256 17249281...)"
-            echo "Built via run $GITHUB_RUN_ID in ylt410/lara-ane-sub7-builder (fork Actions temporarily paused by GitHub usage policy)."
+            echo "Source base: ylt410/lara 9965ac067c34eceb02688581b4003db5aa7396ae + sub7-2 patch + sub7-3 patch (patch_ane_sub7_3.py sha256 8db50aa7...)"
+            echo "Built via run $GITHUB_RUN_ID in ylt410/lara-ane-sub7-builder (ylt410/lara fork Actions are still paused by GitHub usage policy)."
             echo ""
-            echo "Changes vs ane-subtype7-1:"
-            echo "- Whitelist H16 zero64 completed loads (26 inputs / 1 output) and write64Max completed-load or post-store-reject shapes."
-            echo "- Move scratchBase from 0xb4e5000 (overlapped live kernel locks/globals) to clean verified __DATA window 0xb4cc000 (12KB)."
-            echo "- Deterministic staged KRW proof before enabling KRW (control frozen via unsigned UMAX write64Max q0=UINT64_MAX, q1>=0x100; relay stability proven over 160ms):"
-            echo "  Stage1 write64Max exact non-zero write, Stage2 zero64 exact zero + zero/max 0x100 composition, cache unfreeze/rearm, Stage3 bootstrapRead64(control+0x20)==0x68."
-            echo "  Any failed stage stops cleanly with Run Exploit X (no blind continue, no sandbox escape)."
-            echo "- H16 fast flavor-3 bulk session: freeze flavor-3 cache (16-byte MTE-granule window), bootstrapWrite64 pointer retarget, verified on kernel_base 0xfeedfacf; restored on end."
-            echo "- Default t1sz_boot=25 and pac_mask on iOS 27 when XPF leaves them zero; resolve our_task in bulk session."
+            echo "Changes vs first ane-subtype7-2 test build:"
+            echo "- Root cause fixed: previous 1-pair zero_template wrote exact location but was overwritten afterwards by parser residue (handle+2) in the later walk."
+            echo "- Switch profile to 2-pair zero_h18_template (81920B, official SHA c12e9328...; in-memory header subtype retargeted 11->7 after SHA check): planes 103/104 redirect saved x19 to a scratch type-10 fake procedure (helper selector 0, no x4 store) so later walk cannot overwrite our zero; planes 105/106 store exact zero."
+            echo "- zero64 whitelist accepts H16 loaded shapes and non-parser-stage (underlying != 0x13) post-store rejects, verified by real memory readback in staged verify."
+            echo "- Keep composed exact-write route (TransientZeroWrite): bootstrapWrite64 = exact zero64 + write64Max covers full value domain; no slow direct scratch graph."
+            echo "- Fast H16 read/write path for krw_kreadbuf / krw_kwritebuf / krw_kwrite64_exact via proven flavor-3 bulk session + verified bootstrapWrite64 (replaces 2s-per-qword bootstrapRead loops and avoids unused ack-cache pointers)."
             echo ""
-            echo "Install: OVERWRITE existing lara (do NOT delete the app) to preserve KASLR slide cache."
+            echo "Install: OVERWRITE existing lara (do NOT delete the app) to preserve KASLR slide cache. Check SHA256 below to confirm you installed this new build."
             echo "Usage: tap Run Exploit once and wait (may take 1-3 minutes; do not force-close or switch away). Only if Run Exploit shows a checkmark, tap Escape Sandbox and wait, then open the bottom folder tab."
-            echo "If anything shows X or hangs: send lara.log, krw-probe.txt, krw-load-journal.txt and a screenshot."
+            echo "If anything shows X or hangs: do NOT tap Escape Sandbox; send lara.log, krw-probe.txt, krw-load-journal.txt, krw-slide-cache.plist and a screenshot."
           } > /tmp/final/notes.md
           echo "SHA256(lara.ipa): $(awk '{print $1}' SHA256SUMS.txt)" >> /tmp/final/notes.md
 
-          gh release delete ane-subtype7-2 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create ane-subtype7-2 /tmp/final/lara.ipa /tmp/final/SHA256SUMS.txt \
+          gh release delete ane-subtype7-3 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create ane-subtype7-3 /tmp/final/lara.ipa /tmp/final/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "lara ANE subtype7-2 (iPhone15Pro iOS 27.0.1)" \
+            --title "lara ANE subtype7-3 (iPhone15Pro iOS 27.0.1)" \
             --notes-file /tmp/final/notes.md --prerelease --latest=false
-          gh release view ane-subtype7-2 --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets,url
+          gh release view ane-subtype7-3 --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets,url
         ) > build_all.log 2>&1
         RC=$?
         set -e
         cd "$GITHUB_WORKSPACE"
         git checkout main || true
         git pull --rebase origin main || true
+
+        mkdir -p patched/terminus
+        if [ -d "$LROOT/lara/kexploit/terminus" ]; then
+          for f in target_profile.m krw.m lara_terminus.m krw_api.m krw_internal.h; do
+            if [ -f "$LROOT/lara/kexploit/terminus/$f" ]; then
+              cp "$LROOT/lara/kexploit/terminus/$f" "patched/terminus/$f"
+            fi
+          done
+        fi
 
         if [ "$RC" -eq 0 ]; then
           SHA_LINE=$(shasum -a 256 "$LROOT/build/lara.ipa" | awk '{print $1}')
@@ -136,16 +156,16 @@ jobs:
           rm -f BUILD_FAIL_LOG.txt
           {
             echo "status=released"
-            echo "tag=ane-subtype7-2"
+            echo "tag=ane-subtype7-3"
             echo "ipa_sha256=$SHA_LINE"
             echo "ipa_bytes=$IPA_BYTES"
-            echo "release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-2"
-            echo "download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-2/lara.ipa"
+            echo "release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-3"
+            echo "download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-3/lara.ipa"
             echo "run_id=$GITHUB_RUN_ID"
             echo "updated_at=$(date -u +%FT%TZ)"
           } > BUILD_RESULT.txt
-          git add BUILD_RESULT.txt BUILD_TAIL.txt
-          git commit -m "ci: subtype7-2 released ($SHA_LINE) [skip ci]" || true
+          git add BUILD_RESULT.txt BUILD_TAIL.txt patched/terminus/
+          git commit -m "ci: subtype7-3 released ($SHA_LINE) [skip ci]" || true
           git push origin HEAD:main
         else
           tail -n 300 build_all.log > BUILD_FAIL_LOG.txt
@@ -156,8 +176,8 @@ jobs:
             echo "run_url=https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "updated_at=$(date -u +%FT%TZ)"
           } > BUILD_RESULT.txt
-          git add BUILD_RESULT.txt BUILD_FAIL_LOG.txt
-          git commit -m "ci: subtype7-2 build failed rc=$RC [skip ci]" || true
+          git add BUILD_RESULT.txt BUILD_FAIL_LOG.txt patched/terminus/
+          git commit -m "ci: subtype7-3 build failed rc=$RC [skip ci]" || true
           git push origin HEAD:main
         fi
         exit "$RC"
