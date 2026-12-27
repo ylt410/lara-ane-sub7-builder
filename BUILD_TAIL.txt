@@ -1,12 +1,10 @@
 
-
-> Processing Info.plist
 > Compiling vnode.m
 
 [!] /Users/runner/work/lara-ane-sub7-builder/lara-ane-sub7-builder/lara-src/lara/kexploit/offsets.h:121:13: unused function 'resolvekernoffsets' [-Wunused-function]
 
   121 | static bool resolvekernoffsets(NSString *kcpath);
-            ^~~~~~~~~~~~~~~~~~~~
+                                                                                                                       ^
 
 
 > Compiling vm.m
@@ -18,31 +16,31 @@
 > Compiling sbx.m
 > Compiling persistence.m
 > Compiling pac.m
-> Compiling ota.m
-> Compiling libkrw_conformance.m
-> Compiling lara_terminus.m
 > Compiling thread.m
 > Compiling rc.m
+> Compiling ota.m
 > Compiling offsets.m
+> Compiling libkrw_conformance.m
+> Compiling lara_terminus.m
 > Compiling krw_api.m
 > Compiling krw.m
 > Compiling hwx_layout.m
 > Compiling findcachedataoff.m
-> Compiling leak.c
-> Compiling kaslr_slide.c
 > Compiling exc.m
 > Compiling decrypt.m
-> Compiling apfs.m
 > Compiling darksword.m
-> Compiling RemoteCall.m
+> Compiling leak.c
+> Compiling kaslr_slide.c
+> Compiling apfs.m
 > Compiling VarCleanBridge.m
+> Compiling RemoteCall.m
 > Compiling IconCacheClearer.m
 > Linking lara
 > Running script 'Force Sign Embedded Dylibs'
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/zero_template.hwx
-> Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/zero_h12_template.hwx
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/zero_h18_template.hwx
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/write_max_template.hwx
+> Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/zero_h12_template.hwx
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/write_exact6_template.hwx
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/read_template.hwx
 > Copying /Users/runner/Library/Developer/Xcode/DerivedData/lara-btzjtjjrzyaynwbpxefrvilbmsjv/Build/Intermediates.noindex/ArchiveIntermediates/lara/InstallationBuildProductsLocation/Applications/lara.app/read_h12_template.hwx
@@ -62,19 +60,21 @@
 
 build successful!
 ipa at: build/lara.ipa
-    81920  12-27-2026 05:11   Payload/lara.app/write_max_template.hwx
-    81920  12-27-2026 05:11   Payload/lara.app/zero_h18_template.hwx
-    65536  12-27-2026 05:11   Payload/lara.app/zero_template.hwx
-    65536  12-27-2026 05:11   Payload/lara.app/zero_h12_template.hwx
-    81920  12-27-2026 05:11   Payload/lara.app/write_exact6_template.hwx
-    65536  12-27-2026 05:11   Payload/lara.app/read_h12_template.hwx
-    65536  12-27-2026 05:11   Payload/lara.app/read_template.hwx
- 22511975  12-27-2026 05:11   Payload/lara.app/kernelcache
+    81920  12-27-2026 05:53   Payload/lara.app/write_max_template.hwx
+    81920  12-27-2026 05:53   Payload/lara.app/zero_h18_template.hwx
+    65536  12-27-2026 05:53   Payload/lara.app/zero_template.hwx
+    65536  12-27-2026 05:53   Payload/lara.app/zero_h12_template.hwx
+    81920  12-27-2026 05:53   Payload/lara.app/write_exact6_template.hwx
+    65536  12-27-2026 05:53   Payload/lara.app/read_h12_template.hwx
+    65536  12-27-2026 05:53   Payload/lara.app/read_template.hwx
+ 22511975  12-27-2026 05:53   Payload/lara.app/kernelcache
 No errors detected in compressed data of build/lara.ipa.
 app binary: /tmp/ipax/Payload/lara.app/lara
 H16_STAGED_VERIFY ALL PASS (freeze, write64Max, zero64, bootstrapRead64)
 H16_STAGE1 freeze attempt=%lu fLast=%d fCur=%d valid=%d identical=%d kr=0x%x ferr=%@
-3269eafba3d10a4323558a81904094534eb65d36f6274d32cb84f3ccf9cd11bc  lara.ipa
+H16_ZERO_NONCOMPLETED_DETAIL target=%@ loaded=%d handle=%llu inputs=%u outputs=%u exception=%d code=%ld underlying=%@ stage=%@ accept=%d
+H16_FAST_WRITE FAILED address=%@ size=0x%zx detail=%@
+5a394fdd22a0f5a51e47149924708914f29c344f5db912f56915389c8b4ebb7b  lara.ipa
 release not found
-https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-2
-{"assets":[{"apiUrl":"https://api.github.com/repos/ylt410/lara-ane-sub7-builder/releases/assets/950445567","contentType":"application/octet-stream","createdAt":"2026-12-27T05:11:41Z","digest":"sha256:3269eafba3d10a4323558a81904094534eb65d36f6274d32cb84f3ccf9cd11bc","downloadCount":0,"id":"RA_kwDOWjPOoc44pqX_","label":"","name":"lara.ipa","size":29701345,"state":"uploaded","updatedAt":"2026-12-27T05:11:56Z","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-2/lara.ipa"},{"apiUrl":"https://api.github.com/repos/ylt410/lara-ane-sub7-builder/releases/assets/950445564","contentType":"text/plain; charset=utf-8","createdAt":"2026-12-27T05:11:41Z","digest":"sha256:93705c2e3a4b1973d68c1cbe31a540ed29e6863a53b5593b2e91bd290f7b971d","downloadCount":0,"id":"RA_kwDOWjPOoc44pqX8","label":"","name":"SHA256SUMS.txt","size":75,"state":"uploaded","updatedAt":"2026-12-27T05:11:42Z","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-2/SHA256SUMS.txt"}],"isPrerelease":true,"tagName":"ane-subtype7-2","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-2"}
+https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-3
+{"assets":[{"apiUrl":"https://api.github.com/repos/ylt410/lara-ane-sub7-builder/releases/assets/950591105","contentType":"application/octet-stream","createdAt":"2026-12-27T05:53:51Z","digest":"sha256:5a394fdd22a0f5a51e47149924708914f29c344f5db912f56915389c8b4ebb7b","downloadCount":0,"id":"RA_kwDOWjPOoc44qN6B","label":"","name":"lara.ipa","size":29707813,"state":"uploaded","updatedAt":"2026-12-27T05:53:53Z","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-3/lara.ipa"},{"apiUrl":"https://api.github.com/repos/ylt410/lara-ane-sub7-builder/releases/assets/950591107","contentType":"text/plain; charset=utf-8","createdAt":"2026-12-27T05:53:51Z","digest":"sha256:bec12cdfc44330bda46987842cd5f98cf8898380ea8f59e014125c3702396dd3","downloadCount":0,"id":"RA_kwDOWjPOoc44qN6D","label":"","name":"SHA256SUMS.txt","size":75,"state":"uploaded","updatedAt":"2026-12-27T05:53:52Z","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-3/SHA256SUMS.txt"}],"isPrerelease":true,"tagName":"ane-subtype7-3","url":"https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-3"}

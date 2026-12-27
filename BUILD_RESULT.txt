@@ -1,8 +1,8 @@
 status=released
-tag=ane-subtype7-2
-ipa_sha256=3269eafba3d10a4323558a81904094534eb65d36f6274d32cb84f3ccf9cd11bc
-ipa_bytes=29701345
-release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-2
-download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-2/lara.ipa
-run_id=52059375890
-updated_at=2026-12-27T05:11:58Z
+tag=ane-subtype7-3
+ipa_sha256=5a394fdd22a0f5a51e47149924708914f29c344f5db912f56915389c8b4ebb7b
+ipa_bytes=29707813
+release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-3
+download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-3/lara.ipa
+run_id=52063622616
+updated_at=2026-12-27T05:53:55Z
