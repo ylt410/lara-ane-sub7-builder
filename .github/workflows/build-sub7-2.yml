@@ -26,17 +26,20 @@ jobs:
         git clone --no-checkout https://github.com/ylt410/lara.git lara-src
         cd lara-src
         git checkout 9965ac067c34eceb02688581b4003db5aa7396ae
-        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_2.py "https://aka.doubaocdn.com/s/oNVv5zesrv"
+        echo "prepare: fetch patch2"
+        curl -fsSL --http1.1 --retry 3 -o /tmp/patch_ane_sub7_2.py "https://aka.doubaocdn.com/s/oNVv5zesrv"
         S_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_2.py | awk '{print $1}')
         echo "script sha256: $S_GOT"
         [ "$S_GOT" = "17249281e1e0684cee838ddb7a3e340dcf94f71111373beb1524c0a51c464215" ]
         python3 /tmp/patch_ane_sub7_2.py .
-        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_3.py "https://aka.doubaocdn.com/s/BNL2I7U8Az"
+        echo "prepare: fetch patch3"
+        curl -fsSL --http1.1 --retry 3 -o /tmp/patch_ane_sub7_3.py "https://aka.doubaocdn.com/s/BNL2I7U8Az"
         S3_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_3.py | awk '{print $1}')
         echo "patch3 script sha256: $S3_GOT"
         [ "$S3_GOT" = "8db50aa7d5461bcf74a0e82ebac8f982ba358766b0988190e3afc9a8f9409370" ]
         python3 /tmp/patch_ane_sub7_3.py .
-        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_4.py "https://aka.doubaocdn.com/s/dnpoFI5zlU"
+        echo "prepare: use vendored patch4"
+        cp "$GITHUB_WORKSPACE/patches/patch_ane_sub7_4.py" /tmp/patch_ane_sub7_4.py
         S4_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_4.py | awk '{print $1}')
         echo "patch4 script sha256: $S4_GOT"
         [ "$S4_GOT" = "e117183b6bfc57e81879ddb144bec8e5a7c10c5e4612e1ba40482eccba0cc073" ]
