@@ -1,4 +1,4 @@
-name: build-sub7-3
+name: build-sub7-4
 'on':
   push:
     branches:
@@ -7,7 +7,7 @@ name: build-sub7-3
 permissions:
   contents: write
 concurrency:
-  group: builder-sub7-3
+  group: builder-sub7-4
   cancel-in-progress: false
 jobs:
   build:
@@ -36,11 +36,16 @@ jobs:
         echo "patch3 script sha256: $S3_GOT"
         [ "$S3_GOT" = "8db50aa7d5461bcf74a0e82ebac8f982ba358766b0988190e3afc9a8f9409370" ]
         python3 /tmp/patch_ane_sub7_3.py .
+        curl -fsSL --retry 3 -o /tmp/patch_ane_sub7_4.py "https://aka.doubaocdn.com/s/dnpoFI5zlU"
+        S4_GOT=$(shasum -a 256 /tmp/patch_ane_sub7_4.py | awk '{print $1}')
+        echo "patch4 script sha256: $S4_GOT"
+        [ "$S4_GOT" = "e117183b6bfc57e81879ddb144bec8e5a7c10c5e4612e1ba40482eccba0cc073" ]
+        python3 /tmp/patch_ane_sub7_4.py .
         python3 - <<'PY'
         import hashlib
         exp = {
           'lara/kexploit/terminus/target_profile.m': 'ceb79427515cd8c4bdedbffe3e0936183e964848e0c2c95ff2c9bf7b1dc2c81f',
-          'lara/kexploit/terminus/krw.m': '9b599de6dbb84fc994c532407649d15be7b81e828e13bff6091518ca5ceaa268',
+          'lara/kexploit/terminus/krw.m': '0d8e14c9f974be2c20428d15b37cea91a51aca2c4eeab8e851a7870d901ffb6d',
           'lara/kexploit/terminus/lara_terminus.m': '78691cc73fe5a29d4bcfc0938618ec8858d79a88dade187eb91160aaccd81579',
           'lara/kexploit/terminus/krw_api.m': '3f3b93cf10f2fd9325fd55eae2f2b67aa42d802705a020156cf17f63aca91fbf',
           'lara/kexploit/terminus/krw_internal.h': '8b456ee5a20980e2418ecb3375e6f9daac7fb94b596fdc565bd9d5588670deb4',
@@ -62,7 +67,7 @@ jobs:
       run: xcodebuild -version
     - name: install ldid
       run: brew install ldid
-    - name: build IPA, verify, publish ane-subtype7-3 and push BUILD_RESULT
+    - name: build IPA, verify, publish ane-subtype7-4 and push BUILD_RESULT
       run: |
         set -uo pipefail
         export LC_ALL=C
@@ -102,6 +107,7 @@ jobs:
           strings "$APPBIN" | grep -F "H16_STAGE1 freeze"
           strings "$APPBIN" | grep -F "H16_ZERO_NONCOMPLETED_DETAIL"
           strings "$APPBIN" | grep -F "H16_FAST_WRITE FAILED"
+          strings "$APPBIN" | grep -F "second_bind=1 type=10"
 
           mkdir -p /tmp/final
           cp build/lara.ipa /tmp/final/lara.ipa
@@ -111,28 +117,27 @@ jobs:
 
           {
             echo "Target: iPhone 15 Pro (iPhone16,1 / A17 Pro / H16 ANE) iOS 27.0.1 build 24A446"
-            echo "Source base: ylt410/lara 9965ac067c34eceb02688581b4003db5aa7396ae + sub7-2 patch + sub7-3 patch (patch_ane_sub7_3.py sha256 8db50aa7...)"
+            echo "Source base: ylt410/lara 9965ac067c34eceb02688581b4003db5aa7396ae + sub7-2 + sub7-3 + sub7-4 (patch_ane_sub7_4.py sha256 e117183b...)"
             echo "Built via run $GITHUB_RUN_ID in ylt410/lara-ane-sub7-builder (ylt410/lara fork Actions are still paused by GitHub usage policy)."
             echo ""
-            echo "Changes vs first ane-subtype7-2 test build:"
-            echo "- Root cause fixed: previous 1-pair zero_template wrote exact location but was overwritten afterwards by parser residue (handle+2) in the later walk."
-            echo "- Switch profile to 2-pair zero_h18_template (81920B, official SHA c12e9328...; in-memory header subtype retargeted 11->7 after SHA check): planes 103/104 redirect saved x19 to a scratch type-10 fake procedure (helper selector 0, no x4 store) so later walk cannot overwrite our zero; planes 105/106 store exact zero."
-            echo "- zero64 whitelist accepts H16 loaded shapes and non-parser-stage (underlying != 0x13) post-store rejects, verified by real memory readback in staged verify."
-            echo "- Keep composed exact-write route (TransientZeroWrite): bootstrapWrite64 = exact zero64 + write64Max covers full value domain; no slow direct scratch graph."
-            echo "- Fast H16 read/write path for krw_kreadbuf / krw_kwritebuf / krw_kwrite64_exact via proven flavor-3 bulk session + verified bootstrapWrite64 (replaces 2s-per-qword bootstrapRead loops and avoids unused ack-cache pointers)."
+            echo "Fixes the on-device kernel panic seen in ane-subtype7-3:"
+            echo "- Panic was in aned at AppleH16ANEInterface 0xfffffff008b63a88: the second bind walk loaded a stale pointer from fake procedure +0x160/+0x168 (far=x8=x9=0x0000216200000000)."
+            echo "- Rebuild the redirect scratch as a complete nonaliasing graph: procedure +0x24c0, two-slot vector +0x2630, descriptor +0x2640, metadata +0x26b8, ending exactly before the read post-object link at +0x2710."
+            echo "- Initialize procedure+0x160/+0x168 and descriptor+0x48->metadata; metadata type 10 selects the exact-build bounded skip path, with procedure+0xa0=1 published last. No empty-vector brk path is used."
+            echo "- Stage 1 write planes, zero target arithmetic, KASLR, read relay and H16 fast bulk parameters are unchanged."
             echo ""
             echo "Install: OVERWRITE existing lara (do NOT delete the app) to preserve KASLR slide cache. Check SHA256 below to confirm you installed this new build."
             echo "Usage: tap Run Exploit once and wait (may take 1-3 minutes; do not force-close or switch away). Only if Run Exploit shows a checkmark, tap Escape Sandbox and wait, then open the bottom folder tab."
-            echo "If anything shows X or hangs: do NOT tap Escape Sandbox; send lara.log, krw-probe.txt, krw-load-journal.txt, krw-slide-cache.plist and a screenshot."
+            echo "If anything shows X, hangs, reboots or panics: do NOT tap Escape Sandbox; send lara.log, krw-probe.txt, krw-load-journal.txt, krw-slide-cache.plist, any panic-full IPS and a screenshot."
           } > /tmp/final/notes.md
           echo "SHA256(lara.ipa): $(awk '{print $1}' SHA256SUMS.txt)" >> /tmp/final/notes.md
 
-          gh release delete ane-subtype7-3 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create ane-subtype7-3 /tmp/final/lara.ipa /tmp/final/SHA256SUMS.txt \
+          gh release delete ane-subtype7-4 --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create ane-subtype7-4 /tmp/final/lara.ipa /tmp/final/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "lara ANE subtype7-3 (iPhone15Pro iOS 27.0.1)" \
+            --title "lara ANE subtype7-4 (iPhone15Pro iOS 27.0.1)" \
             --notes-file /tmp/final/notes.md --prerelease --latest=false
-          gh release view ane-subtype7-3 --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets,url
+          gh release view ane-subtype7-4 --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,assets,url
         ) > build_all.log 2>&1
         RC=$?
         set -e
@@ -156,16 +161,16 @@ jobs:
           rm -f BUILD_FAIL_LOG.txt
           {
             echo "status=released"
-            echo "tag=ane-subtype7-3"
+            echo "tag=ane-subtype7-4"
             echo "ipa_sha256=$SHA_LINE"
             echo "ipa_bytes=$IPA_BYTES"
-            echo "release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-3"
-            echo "download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-3/lara.ipa"
+            echo "release_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/tag/ane-subtype7-4"
+            echo "download_url=https://github.com/ylt410/lara-ane-sub7-builder/releases/download/ane-subtype7-4/lara.ipa"
             echo "run_id=$GITHUB_RUN_ID"
             echo "updated_at=$(date -u +%FT%TZ)"
           } > BUILD_RESULT.txt
           git add BUILD_RESULT.txt BUILD_TAIL.txt patched/terminus/
-          git commit -m "ci: subtype7-3 released ($SHA_LINE) [skip ci]" || true
+          git commit -m "ci: subtype7-4 released ($SHA_LINE) [skip ci]" || true
           git push origin HEAD:main
         else
           tail -n 300 build_all.log > BUILD_FAIL_LOG.txt
@@ -177,7 +182,7 @@ jobs:
             echo "updated_at=$(date -u +%FT%TZ)"
           } > BUILD_RESULT.txt
           git add BUILD_RESULT.txt BUILD_FAIL_LOG.txt patched/terminus/
-          git commit -m "ci: subtype7-3 build failed rc=$RC [skip ci]" || true
+          git commit -m "ci: subtype7-4 build failed rc=$RC [skip ci]" || true
           git push origin HEAD:main
         fi
         exit "$RC"
